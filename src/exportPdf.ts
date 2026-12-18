@@ -2,14 +2,13 @@ import ExcelJS from "exceljs";
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 
-// pdfmake 0.2.x: a vfs_fonts közvetlenül a vfs objektumot adja (régebbi verzióknál .pdfMake.vfs)
 (pdfMake as any).vfs = (pdfFonts as any).pdfMake?.vfs ?? pdfFonts;
 
 type Ora = { datum: Date; tanar: string; osztaly: string; tantargy: string };
 type Csoport = {
   osztaly: string;
   tantargy: string;
-  napok: Map<string, number>; // "2026.11.03" -> óraszám
+  napok: Map<string, number>;
 };
 
 const HONAPOK = [
@@ -26,7 +25,7 @@ const HONAPOK = [
   "NOV.",
   "DEC.",
 ];
-const SOR_SZINEK = ["#FFFF00", "#DDE8F4", "#E2EFDA"]; // sárga, kék, zöld – a minta szerint, ismétlődve
+const SOR_SZINEK = ["#FFFF00", "#DDE8F4", "#E2EFDA"];
 const FEJLEC_SZIN = "#F19A7A";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -48,38 +47,35 @@ const szoveg = (v: ExcelJS.CellValue): string => {
   return String(v).trim();
 };
 
-/** Beolvassa a munkalapot, csak a megtartott órákat adja vissza. */
 export function oraklistaBeolvasas(ws: ExcelJS.Worksheet): Ora[] {
   const orak: Ora[] = [];
   ws.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return; // fejléc
-    const datum = row.getCell(1).value; // A: Óra kezdete
+    if (rowNumber === 1) return;
+    const datum = row.getCell(1).value;
     if (!(datum instanceof Date)) return;
 
-    const allapot = szoveg(row.getCell(11).value).toLowerCase(); // K
-    if (!allapot.startsWith("megtartott")) return; // az elmaradtakat kihagyjuk
+    const allapot = szoveg(row.getCell(11).value).toLowerCase();
+    if (!allapot.startsWith("megtartott")) return;
 
-    const eredeti = szoveg(row.getCell(5).value); // E
-    const helyettesito = szoveg(row.getCell(6).value); // F
-    const tanar = helyettesito || eredeti; // az tartotta meg az órát, aki ténylegesen bent volt
+    const eredeti = szoveg(row.getCell(5).value);
+    const helyettesito = szoveg(row.getCell(6).value);
+    const tanar = helyettesito || eredeti;
     if (!tanar) return;
 
     orak.push({
-      // az ExcelJS UTC-ként adja a dátumot, így a helyi napot UTC-ből olvassuk ki
       datum: new Date(
         datum.getUTCFullYear(),
         datum.getUTCMonth(),
         datum.getUTCDate(),
       ),
       tanar,
-      osztaly: szoveg(row.getCell(8).value), // H
-      tantargy: szoveg(row.getCell(9).value), // I
+      osztaly: szoveg(row.getCell(8).value),
+      tantargy: szoveg(row.getCell(9).value),
     });
   });
   return orak;
 }
 
-/** tanár + hónap szerint csoportosít, azon belül osztály+tantárgy szerint, napokra összesítve. */
 function csoportosit(orak: Ora[]) {
   const oldalak = new Map<
     string,
@@ -248,7 +244,6 @@ export function dokumentumDefinicio(orak: Ora[], oradij: number): any {
   };
 }
 
-/** Az Excel (ArrayBuffer) alapján PDF-et készít, tanárokra bontva, tanáronként új oldallal. */
 export async function exportPdf(
   buffer: ArrayBuffer,
   oradij = 0,
